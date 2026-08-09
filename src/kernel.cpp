@@ -3,13 +3,14 @@
 #include "classes/IO/PIC.h"
 #include "classes/IO/Keyboard.h"
 #include "classes/IO/Shell.h"
+#include "classes/Memory/Memory.h"
 
 void BootLogs();
 void InitInterrupts();
-void PrepareBoot();
+void Boot();
 
 extern "C" void main() {
-  PrepareBoot();
+  Boot();
 
   while (1) {
     // the CPU sits here doing nothing until a real interrupt fires
@@ -35,8 +36,9 @@ void InitInterrupts() {
   asm volatile("sti"); // "set interrupt flag" - CPU now accepts hardware interrupts
 }
 
-void PrepareBoot() {
+void Boot() {
   BootLogs();
   InitInterrupts();
+  Memory::init();
   Shell::showPrompt();
 }

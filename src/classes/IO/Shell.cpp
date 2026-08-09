@@ -1,6 +1,7 @@
 #include "Shell.h"
 #include "IO.h"
 #include "Power.h"
+#include "../Memory/Memory.h"
 
 char Shell::buffer[256];
 int Shell::length = 0;
@@ -52,12 +53,25 @@ void Shell::runCommand() {
   }
 
   if (strEquals(buffer, "help")) {
-    IO::println("Available commands: help, clear, shutdown");
+    IO::println("Available commands: help, clear, shutdown, memtest");
   } else if (strEquals(buffer, "clear")) {
     IO::clearScreen();
   } else if (strEquals(buffer, "shutdown")) {
     IO::println("Shutting down...");
     Power::shutdown();
+  } else if (strEquals(buffer, "memtest")) {
+    void* a = Memory::malloc(64);
+    void* b = Memory::malloc(128);
+
+    if (a && b) {
+      IO::println("Allocated two blocks successfully.");
+    } else {
+      IO::println("Allocation failed!");
+    }
+
+    Memory::free(a);
+    Memory::free(b);
+    IO::println("Freed both blocks.");
   } else {
     IO::print("Unknown command: ");
     IO::println(buffer);
