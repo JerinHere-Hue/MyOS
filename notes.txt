@@ -1,0 +1,20 @@
+
+je = jump if equal to
+
+int 0x10 = Display Syscall --
+0x00	Set video mode (needed later if you ever go into graphics mode)
+0x02	Set cursor position
+0x0E	Teletype output — print one character, advance cursor (already using this)
+
+int 0x16 = Keybord Syscall
+0x00	Wait for keypress, return it (AL=char, AH=scancode)
+0x01	Check if key available, non-blocking
+
+int 0x13 = Disk Syscall
+0x00	Reset disk system (good practice to call before reading)
+0x02	Read sectors (CHS-based) — this is the classic method, matches the Daedalus playlist
+0x41	Check for LBA extensions support
+0x42	Extended read sectors (LBA-based) — modern replacement, simpler math than CHS
+
+int 0x15 = System syscall --
+0xE820	Query memory map
