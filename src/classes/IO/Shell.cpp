@@ -2,6 +2,7 @@
 #include "IO.h"
 #include "Power.h"
 #include "../Memory/Memory.h"
+#include "../Disk/Disk.h"
 
 char Shell::buffer[256];
 int Shell::length = 0;
@@ -53,7 +54,7 @@ void Shell::runCommand() {
   }
 
   if (strEquals(buffer, "help")) {
-    IO::println("Available commands: help, clear, shutdown, memtest");
+    IO::println("Available commands: help, clear, shutdown, memtest, disktest");
   } else if (strEquals(buffer, "clear")) {
     IO::clearScreen();
   } else if (strEquals(buffer, "shutdown")) {
@@ -72,6 +73,34 @@ void Shell::runCommand() {
     Memory::free(a);
     Memory::free(b);
     IO::println("Freed both blocks.");
+  } else if (strEquals(buffer, "disktest")) {
+    // LBA 2000 is well past the boot sector + kernel region, safe to
+    // write test data to without corrupting anything important
+    uint32_t testLBA = 2000;
+
+    uint8_t writeBuf[512];
+    for (int i = 0; i < 512; i++) {
+      writeBuf[i] = (uint8_t)(i % 256);
+    }
+
+    Disk::writeSector(testLBA, writeBuf);
+
+    uint8_t readBuf[512];
+    Disk::readSector(testLBA, readBuf);
+
+    bool match = true;
+    for (int i = 0; i < 512; i++) {
+      if (writeBuf[i] != readBuf[i]) {
+        match = false;
+        break;
+      }
+    }
+
+    if (match) {
+      IO::println("Disk read/write test PASSED.");
+    } else {
+      IO::println("Disk read/write test FAILED.");
+    }
   } else {
     IO::print("Unknown command: ");
     IO::println(buffer);

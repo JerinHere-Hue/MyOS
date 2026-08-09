@@ -12,6 +12,13 @@ LD = i386-elf-ld
 
 SRC = src
 BUILD = build
+VM = vm
+
+# ===========================
+# Disk image settings
+# ===========================
+
+HDD_SIZE = 50M
 
 # ===========================
 # Flags
@@ -31,7 +38,7 @@ CPP_OBJECTS := $(patsubst $(SRC)/%.cpp,$(BUILD)/%.o,$(CPP_SOURCES))
 # Default Target
 # ===========================
 
-all: OS.bin
+all: $(BUILD)/OS.bin
 
 # ===========================
 # Build directory
@@ -44,8 +51,8 @@ $(BUILD):
 # Bootloader
 # ===========================
 
-boot.bin: $(SRC)/boot.asm | $(BUILD)
-	$(ASM) -f bin $(SRC)/boot.asm -o boot.bin
+$(BUILD)/boot.bin: $(SRC)/boot.asm | $(BUILD)
+	$(ASM) -f bin $(SRC)/boot.asm -o $(BUILD)/boot.bin
 
 # ===========================
 # Kernel Entry
@@ -73,35 +80,57 @@ $(BUILD)/full_kernel.bin: $(BUILD)/kernel_entry.o $(CPP_OBJECTS)
 # Zero Padding
 # ===========================
 
-zeroes.bin: $(SRC)/disk_fix.asm | $(BUILD)
-	$(ASM) -f bin $(SRC)/disk_fix.asm -o zeroes.bin
+$(BUILD)/zeroes.bin: $(SRC)/disk_fix.asm | $(BUILD)
+	$(ASM) -f bin $(SRC)/disk_fix.asm -o $(BUILD)/zeroes.bin
 
 # ===========================
 # Final OS Image
 # ===========================
 
-OS.bin: boot.bin $(BUILD)/full_kernel.bin zeroes.bin
-	cat boot.bin $(BUILD)/full_kernel.bin zeroes.bin > OS.bin
+$(BUILD)/OS.bin: $(BUILD)/boot.bin $(BUILD)/full_kernel.bin $(BUILD)/zeroes.bin
+	cat $(BUILD)/boot.bin $(BUILD)/full_kernel.bin $(BUILD)/zeroes.bin > $(BUILD)/OS.bin
+
+# ===========================
+# Hard Disk Image
+# ===========================
+# Creates a 50MB disk only if it doesn't already exist, so rebuilding
+# never wipes any filesystem data written to it later. Every rebuild
+# just re-patches the small boot/kernel region at the start of the disk.
+
+$(VM):
+	mkdir -p $(VM)
+
+$(VM)/hdd.img: $(BUILD)/OS.bin | $(VM)
+	@if [ ! -f $(VM)/hdd.img ]; then \
+		qemu-img create -f raw $(VM)/hdd.img $(HDD_SIZE); \
+	fi
+	dd if=$(BUILD)/OS.bin of=$(VM)/hdd.img conv=notrunc
 
 # ===========================
 # Run
 # ===========================
 
-run: OS.bin
-	qemu-system-i386 -drive format=raw,file=OS.bin
+run: $(VM)/hdd.img
+	qemu-system-i386 -drive format=raw,file=$(VM)/hdd.img,if=ide
+
+run-raw: $(BUILD)/OS.bin
+	qemu-system-i386 -drive format=raw,file=$(BUILD)/OS.bin
 
 # ===========================
 # Clean
 # ===========================
+# Note: this deliberately does NOT remove vm/hdd.img — that's your
+# persistent disk, and once files exist on it, cleaning your build
+# shouldn't destroy them. Use `make clean-hdd` to wipe it on purpose.
 
 clean:
 	rm -rf $(BUILD)
-	rm -f boot.bin
-	rm -f zeroes.bin
-	rm -f OS.bin
+
+clean-hdd:
+	rm -f $(VM)/hdd.img
 
 # ===========================
 # Phony Targets
 # ===========================
 
-.PHONY: all run clean
+.PHONY: all run run-raw clean clean-hdd
